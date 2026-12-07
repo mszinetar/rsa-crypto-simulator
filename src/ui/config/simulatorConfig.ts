@@ -1,60 +1,61 @@
-import { type TransmitRecord, type Bit, type Basis } from '../../core/types.ts'; 
-import { type QBERMetrics } from '../../core/postProcessor.ts';
+import { type SimulationMode } from '../../core/types';
 
-export type AbortReason = 
-  | "QberViolation"
-  | "manualAbort"
-  |  undefined;
-
-export type SimulatorPhase = 
-  | 'UNINITIALISED'  
-  | 'CONFIGURED'     
-  | 'PREPARED'       
-  | 'TRANSMITTED'    
-  | 'MEASURED'       
-  | 'SIFTED'     
-  | 'SAMPLED'         
-  | 'RECONCILED'     
-  | 'CONFIRMED'      
-  | 'ABORTED';       
-
-export const PHASE_ORDER: SimulatorPhase[] = [
-  "UNINITIALISED", "CONFIGURED", "PREPARED", "TRANSMITTED",
-  "MEASURED", "SIFTED", "SAMPLED" ,"RECONCILED", "CONFIRMED",
-];
-
-export interface SimulatorConfig {
-  bitAndBasemode: 'random' | 'manual';
-  numBits: number;
-  interceptProbability: number;
-  maxQber: number;
-  sacrificeRatio: number;
-  
-  SenderBits: Bit[];
-  SenderBases: Basis[];
-  ReceiverBases: Basis[];
+/**
+ * Táblázat oszlopdefiníció a LedgerTable komponenshez.
+ */
+export interface LedgerColumnConfig {
+  /** Adatmező kulcsa */
+  key: string;
+  /** Megjelenített oszlopfejléc */
+  header: string;
 }
 
-export type LogEntry = {
-  id?: string;
-  title: string;
-  message: string;
-  type: "peach" | "grey" | "sky" | "red" | "green";
-};
+/**
+ * Üzemmód-specifikus táblázatoszlopok visszaadása a LedgerTable számára.
+ *
+ * @param mode Aktív szimulációs mód
+ * @returns Oszlopdefiníciók tömbje
+ */
+export function getLedgerColumns(mode: SimulationMode): LedgerColumnConfig[] {
+  if (mode === 'ENCRYPT_DECRYPT') {
+    return [
+      { key: 'id', header: 'Block #' },
+      { key: 'char', header: 'Char' },
+      { key: 'm', header: 'Plain (m)' },
+      { key: 'c', header: 'Cipher (c = m^e mod n)' },
+      { key: 'decryptedM', header: 'Decrypted (m\')' },
+      { key: 'status', header: 'Status' },
+    ];
+  }
 
-export interface SimulatorState {
-  phase: SimulatorPhase;
-  config: SimulatorConfig | null;
-  logs: LogEntry[];
-  records: TransmitRecord[];
-  metrics: QBERMetrics | null;
-  abortReason?: AbortReason;
+  return [
+    { key: 'id', header: 'Attempt #' },
+    { key: 'candidate', header: 'Candidate Divisor' },
+    { key: 'remainder', header: 'n mod Candidate' },
+    { key: 'isFactor', header: 'Result' },
+  ];
 }
 
-export const INITIAL_STATE: SimulatorState = {
-  phase: "UNINITIALISED",
-  config: null,
-  logs: [{title: "Uninitialised", message: "Configure the simulator", type: "peach"}],
-  records: [],
-  metrics: null,
-};
+/**
+ * A 4 lépéses folyamatjelző (StatusPanel) fázisainak leírásai.
+ *
+ * @param mode Aktív szimulációs mód
+ * @returns Lépések címkéinek listája
+ */
+export function getStatusSteps(mode: SimulationMode): string[] {
+  if (mode === 'ENCRYPT_DECRYPT') {
+    return [
+      'Primes & Exponent',
+      'Key Generation (n, φ, d)',
+      'Block Encryption',
+      'Decryption & Verify',
+    ];
+  }
+
+  return [
+    'Target Public Key',
+    'Search Space Init',
+    'Trial Division Attack',
+    'Private Key Recovered',
+  ];
+}
