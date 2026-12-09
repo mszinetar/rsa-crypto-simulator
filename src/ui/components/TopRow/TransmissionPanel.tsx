@@ -14,22 +14,25 @@ import {
 import { Button } from '../Button/Button';
 import type { RsaSimulationState } from '../../../core/types';
 
+/**
+ * Input properties for the TransmissionPanel (Simulation) component.
+ */
 export type TransmissionPanelProps = {
-  /** Szimulátor állapota */
+  /** Current state of the RSA simulator */
   simState: RsaSimulationState;
-  /** Automatikus lejátszás állapota */
+  /** Whether automatic playback is currently active */
   isAutoPlaying: boolean;
-  /** Konfigurációs ablak megnyitása */
+  /** Callback to open the configuration modal */
   onConfigure: () => void;
-  /** Automatikus lejátszás indítása */
+  /** Callback to start automatic playback */
   onStart: () => void;
-  /** Szimuláció alaphelyzetbe állítása */
+  /** Callback to reset the simulation state */
   onRestart: () => void;
 };
 
 /**
- * Az RSA kriptográfiai motor pillanatnyi állapotát, az aktív blokk- vagy törési
- * műveletet, valamint a fő vezérlőgombokat megjelenítő panel.
+ * Displays the current execution state of the RSA cryptographic engine,
+ * active block or factorization progress, and primary action controls.
  */
 export default function TransmissionPanel({
   simState,
@@ -57,7 +60,15 @@ export default function TransmissionPanel({
       }
     >
       {isCompleted ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.75rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.6rem',
+            marginTop: 'auto',
+            paddingTop: '0.5rem',
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <CircleCheck size={32} strokeWidth={1.75} style={{ color: 'var(--ok)' }} />
@@ -85,7 +96,7 @@ export default function TransmissionPanel({
               background: 'var(--ok-light)',
               border: '1px solid var(--ok)',
               borderRadius: '8px',
-              padding: '0.5rem 0.75rem',
+              padding: '0.45rem 0.75rem',
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
               fontSize: '0.8rem',
               wordBreak: 'break-all',
@@ -93,14 +104,14 @@ export default function TransmissionPanel({
           >
             {config.mode === 'ENCRYPT_DECRYPT' ? (
               <>
-                <div style={{ fontWeight: 700, color: 'var(--ok)', marginBottom: '0.2rem' }}>
+                <div style={{ fontWeight: 700, color: 'var(--ok)', marginBottom: '0.15rem' }}>
                   RECOVERED PLAINTEXT
                 </div>
                 <div>{blocks.map((b) => b.decryptedChar ?? '?').join('')}</div>
               </>
             ) : (
               <>
-                <div style={{ fontWeight: 700, color: 'var(--ok)', marginBottom: '0.2rem' }}>
+                <div style={{ fontWeight: 700, color: 'var(--ok)', marginBottom: '0.15rem' }}>
                   CRACKED PRIVATE KEY (d, n)
                 </div>
                 <div>
@@ -113,7 +124,8 @@ export default function TransmissionPanel({
       ) : isFailed ? (
         <div
           style={{
-            marginTop: '1.5rem',
+            marginTop: 'auto',
+            paddingTop: '0.75rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'flex-end',
@@ -121,7 +133,7 @@ export default function TransmissionPanel({
           }}
         >
           <div>
-            <OctagonX size={42} strokeWidth={1.5} style={{ color: 'var(--danger)' }} />
+            <OctagonX size={40} strokeWidth={1.5} style={{ color: 'var(--danger)' }} />
             <h3 style={{ margin: '0.5rem 0 0.25rem', fontSize: '1.15rem', fontWeight: 700 }}>
               Execution Halted
             </h3>
@@ -137,7 +149,8 @@ export default function TransmissionPanel({
       ) : (
         <div
           style={{
-            marginTop: '1.25rem',
+            marginTop: 'auto',
+            paddingTop: '0.75rem',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'flex-end',
@@ -147,20 +160,20 @@ export default function TransmissionPanel({
         >
           <div>
             {config.mode === 'CRACK' ? (
-              <ShieldAlert size={42} strokeWidth={1.5} style={{ color: 'var(--darkorange)' }} />
+              <ShieldAlert size={40} strokeWidth={1.5} style={{ color: 'var(--darkorange)' }} />
             ) : keys ? (
               activeBlock?.status === 'ENCRYPTED' ? (
-                <Unlock size={42} strokeWidth={1.5} style={{ color: 'var(--ok)' }} />
+                <Unlock size={40} strokeWidth={1.5} style={{ color: 'var(--ok)' }} />
               ) : (
-                <Lock size={42} strokeWidth={1.5} style={{ color: 'var(--ink)' }} />
+                <Lock size={40} strokeWidth={1.5} style={{ color: 'var(--ink)' }} />
               )
             ) : (
-              <KeyRound size={42} strokeWidth={1.5} style={{ color: 'var(--muted, #666)' }} />
+              <KeyRound size={40} strokeWidth={1.5} style={{ color: 'var(--muted, #666)' }} />
             )}
 
             <h3
               style={{
-                margin: '0.6rem 0 0.2rem',
+                margin: '0.5rem 0 0.2rem',
                 fontSize: '1.15rem',
                 fontWeight: 700,
                 display: 'flex',
@@ -208,8 +221,13 @@ export default function TransmissionPanel({
             </p>
           </div>
 
-          <Button variant="primary" onClick={onStart} disabled={isAutoPlaying}>
-            <Play size={14} /> {isAutoPlaying ? '' : 'Start'}
+          <Button
+            variant="primary"
+            onClick={onStart}
+            disabled={isAutoPlaying}
+            aria-label={isAutoPlaying ? 'Running' : 'Start'}
+          >
+            <Play size={14} /> {!isAutoPlaying && 'Start'}
           </Button>
         </div>
       )}

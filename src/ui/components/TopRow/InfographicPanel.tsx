@@ -1,16 +1,16 @@
+import { ChartColumnBig } from 'lucide-react';
 import { Panel } from '../Panel/Panel';
 import { Tile } from '../Tile/Tile';
 import type { RsaSimulationState } from '../../../core/types';
 import type { useRsaSimulator } from '../../../hooks/useRsaSimulator';
-import { ChartColumnBig } from 'lucide-react';
 
 /**
- * Az InfographicPanel komponens propjai.
+ * Input properties for the InfographicPanel component.
  */
 export type InfographicPanelProps = {
-  /** Szimulátor állapota */
+  /** Current state of the RSA simulator */
   simState: RsaSimulationState;
-  /** Számított előrehaladási és fázisadatok */
+  /** Computed progress and phase metrics */
   metrics: ReturnType<typeof useRsaSimulator>['metrics'];
 };
 
@@ -22,12 +22,12 @@ type ColumnDatum = {
 };
 
 /**
- * SVG alapú oszlopdiagram az RSA blokkok vagy a faktorizációs keresési tér vizualizációjához.
+ * SVG column chart visualizing RSA message blocks or factorization search coverage.
  */
 function VectorColumnChart({
   data,
   width = 235,
-  height = 200,
+  height = 180,
 }: {
   data: ColumnDatum[];
   width?: number;
@@ -134,7 +134,7 @@ function VectorColumnChart({
 }
 
 /**
- * Vizuális előrehaladási és kriptográfiai eloszlási infografika panel.
+ * Visual progress and cryptographic distribution infographic panel.
  */
 export default function InfographicPanel({ simState, metrics }: InfographicPanelProps) {
   const { config, blocks, crackAttempts, stepCount } = simState;
@@ -167,7 +167,7 @@ export default function InfographicPanel({ simState, metrics }: InfographicPanel
         { shortLabel: '√n Bound', label: 'Max Trial Divisor', value: maxDivisor, color: colors.c1 },
         { shortLabel: 'Space', label: 'Odd Candidates', value: metrics.totalCount, color: colors.c2 },
         { shortLabel: 'Tested', label: 'Tested Divisors', value: crackAttempts.length, color: colors.c3 },
-        { shortLabel: 'Left', label: 'Remaining Candidates', value: remainingCandidates, color: colors.c4 },
+        { shortLabel: 'Left', label: 'Remaining', value: remainingCandidates, color: colors.c4 },
       ];
 
   return (
@@ -180,9 +180,9 @@ export default function InfographicPanel({ simState, metrics }: InfographicPanel
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.75rem',
-          marginTop: '0.75rem',
-          height: 'calc(100% - 2.5rem)',
+          gap: '0.6rem',
+          marginTop: '0.35rem',
+          height: 'calc(100% - 2.25rem)',
         }}
       >
         <div
@@ -193,9 +193,8 @@ export default function InfographicPanel({ simState, metrics }: InfographicPanel
             background: 'var(--sky)',
             border: '2px solid var(--ink, #000)',
             borderRadius: 'var(--radius-tile, 12px)',
-            padding: '0.45rem 0.75rem',
+            padding: '0.4rem 0.75rem',
             fontSize: '0.8rem',
-            marginBottom: '0.5rem',
           }}
         >
           <span
@@ -222,7 +221,7 @@ export default function InfographicPanel({ simState, metrics }: InfographicPanel
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'stretch',
-            gap: '1rem',
+            gap: '0.85rem',
             flex: 1,
           }}
         >
@@ -233,6 +232,7 @@ export default function InfographicPanel({ simState, metrics }: InfographicPanel
               justifyContent: 'space-between',
               alignItems: 'center',
               flex: 1,
+              gap: '0.5rem',
             }}
           >
             <div
@@ -245,22 +245,21 @@ export default function InfographicPanel({ simState, metrics }: InfographicPanel
               }}
             >
               {hasStarted ? (
-                <VectorColumnChart data={columnData} width={235} height={200} />
+                <VectorColumnChart data={columnData} width={235} height={175} />
               ) : (
                 <div
                   style={{
                     width: '100%',
-                    height: '220px',
-                    marginBottom: '1.25rem',
+                    height: '175px',
                     borderRadius: '14px',
                     border: '2px dashed #444',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: '#666',
-                    fontSize: '0.9rem',
+                    fontSize: '0.85rem',
                     textAlign: 'center',
-                    padding: '1rem',
+                    padding: '0.75rem',
                   }}
                 >
                   Nothing to show here yet.
@@ -282,8 +281,8 @@ export default function InfographicPanel({ simState, metrics }: InfographicPanel
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              gap: '0.5rem',
-              width: '155px',
+              gap: '0.45rem',
+              width: '150px',
             }}
           >
             {columnData.map((item) => (

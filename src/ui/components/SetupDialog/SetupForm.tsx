@@ -7,20 +7,20 @@ import { fetchRandomPrimes } from '../../../core/primeService';
 import styles from './SetupDialog.module.css';
 
 /**
- * A SetupForm komponens bemeneti tulajdonságai.
+ * Input properties for the SetupForm component.
  */
 export type SetupFormProps = {
-  /** Kezdeti konfiguráció a mezők feltöltéséhez */
+  /** Initial configuration used to populate the form fields */
   initialConfig: RsaConfig;
-  /** Érvényes konfiguráció mentése */
+  /** Callback triggered when a valid configuration is saved */
   onSave: (config: RsaConfig) => void;
-  /** Modál bezárása mentés nélkül */
+  /** Callback triggered when closing the modal without saving */
   onClose: () => void;
 };
 
 /**
- * Konfigurációs űrlap az RSA prímszámok (p, q), nyilvános kitevő (e),
- * üzemmód és bemeneti üzenet beállításához valós idejű validációval.
+ * Configuration form for setting RSA primes (p, q), public exponent (e),
+ * operation mode, and input message with real-time validation.
  */
 export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormProps) {
   const [mode, setMode] = useState<SimulationMode>(initialConfig.mode);
@@ -62,8 +62,8 @@ export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormP
     setEStr(String(nextE));
     setPrimeSourceNote(
       result.source === 'API'
-        ? 'Primes fetched successfully from ANU Quantum Random Numbers API'
-        : 'Fetch failed, primes generated locally'
+        ? 'Primes fetched successfully from external random API'
+        : 'API unavailable, primes generated locally'
     );
     setIsFetching(false);
   };
@@ -118,8 +118,8 @@ export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormP
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
           <span className={styles.hint}>
             {pValid && qValid
-              ? `Modulus n = ${n} (${Math.ceil(Math.log2(n))} bits) · φ(n) = ${phi}${!nLargeEnough ? ' — Túl kicsi (n > 127 szükséges)' : ''}`
-              : 'Adj meg két különböző prímszámot (11–9973 között)'}
+              ? `Modulus n = ${n} (${Math.ceil(Math.log2(n))} bits) · φ(n) = ${phi}${!nLargeEnough ? ' — Too small (n > 127 required)' : ''}`
+              : 'Enter 2 distinct primes (between 11 and 9973)'}
           </span>
           <Button type="button" onClick={handleFetchPrimes} disabled={isFetching}>
             <RefreshCw size={14} /> {isFetching ? 'Fetching...' : 'Random Primes'}
@@ -135,7 +135,7 @@ export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormP
         <div className={styles.fields}>
           <Field
             label="Prime p"
-            hint={pValid ? 'Érvényes prímszám' : 'Prímszám szükséges (pl. 61)'}
+            hint={pValid ? 'Valid prime number' : 'Must be a prime number (e.g. 61)'}
             value={pStr}
             onChange={setPStr}
             min={11}
@@ -145,7 +145,7 @@ export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormP
           />
           <Field
             label="Prime q"
-            hint={qValid ? 'Érvényes, p-től eltérő prím' : 'p-től különböző prím (pl. 53)'}
+            hint={qValid ? 'Valid prime distinct from p' : 'Must be a prime distinct from p (e.g. 53)'}
             value={qStr}
             onChange={setQStr}
             min={11}
@@ -155,7 +155,7 @@ export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormP
           />
           <Field
             label="Public Exponent (e)"
-            hint={eValid ? `Relatív prím φ(n)=${phi}-hez` : `1 < e < ${phi || 'φ(n)'} és gcd(e, φ)=1`}
+            hint={eValid ? `Coprime to φ(n) = ${phi}` : `1 < e < ${phi || 'φ(n)'} and gcd(e, φ) = 1`}
             value={eStr}
             onChange={setEStr}
             min={3}
@@ -166,7 +166,7 @@ export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormP
           {mode === 'CRACK' ? (
             <Field
               label="Batch Size (Divisors / Step)"
-              hint="Ennyi osztójelöltet tesztel lépésenként"
+              hint="Number of candidate divisors tested per step"
               value={batchStr}
               onChange={setBatchStr}
               min={1}
@@ -185,11 +185,11 @@ export default function SetupForm({ initialConfig, onSave, onClose }: SetupFormP
                   value={message}
                   aria-invalid={!messageValid}
                   onChange={(ev) => setMessage(ev.target.value)}
-                  placeholder="pl. HELLO"
+                  placeholder="e.g. HELLO"
                 />
               </span>
               <span className={styles.hint}>
-                Max. 32 ASCII karakter ({message.length} blokk)
+                Max. 32 ASCII characters ({message.length} blocks)
               </span>
             </label>
           )}
