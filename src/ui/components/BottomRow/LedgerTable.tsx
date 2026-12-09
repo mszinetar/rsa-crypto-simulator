@@ -1,100 +1,96 @@
-import type { ReactNode } from "react";
-import type { Basis, TransmitRecord } from "../../../core/types";
-import styles from "./BottomRow.module.css";
-import { BadgePlus, BadgeX, } from "lucide-react";
-import type { SimulatorPhase } from "../../config/simulatorConfig";
-import { PHASE_ORDER } from "../../config/simulatorConfig";
+import styles from './BottomRow.module.css';
+import type { RsaSimulationState } from '../../../core/types';
+import { getLedgerColumns } from '../../config/simulatorConfig';
 
-const BASIS_SYMBOL: Record<Basis, ReactNode> = {
-  rectilinear: <BadgePlus size={16} style={{display: "inline"}}/>,
-  diagonal: <BadgeX size={16} style={{display: "inline"}}/>,
+/**
+ * A LedgerTable komponens propjai.
+ */
+export type LedgerTableProps = {
+  /** Szimulátor állapota */
+  simState: RsaSimulationState;
 };
 
-const COLUMNS = ["Seq", "Sent", "Sent Qubit & State", "Intercept",  "Received Qubit & State", "Received", "Status"];
+/**
+ * Táblázat:
+ * - ENCRYPT_DECRYPT módban a szövegblokkok m -> c -> m' átalakulását mutatja.
+ * - CRACK módban a kipróbált osztójelölteket és maradékokat listázza.
+ */
+export default function LedgerTable({ simState }: LedgerTableProps) {
+  const { config, blocks, crackAttempts } = simState;
+  const columns = getLedgerColumns(config.mode);
 
-type Props = {
-  records: TransmitRecord[];
-  showSifted: boolean; 
-  phase: SimulatorPhase;
-};
+  const visibleAttempts = crackAttempts.slice(-50).reverse();
 
-export default function LedgerTable({ records, showSifted , phase }: Props) {
-  const isSampledOrLater = PHASE_ORDER.indexOf(phase) >= PHASE_ORDER.indexOf("SAMPLED") || ( phase === "ABORTED");
-  
   return (
     <div className={styles.scroll}>
       <table className={styles.table}>
         <thead>
           <tr>
-            {COLUMNS.map((c) => (
-              <th key={c} scope="col" className={(c === "Intercept") ? styles.Intercept : ""}>{c}</th>
+            {columns.map((c) => (
+              <th key={c.key} scope="col">
+                {c.header}
+              </th>
             ))}
           </tr>
         </thead>
 
         <tbody>
-          {records.length === 0 ? (
+          {config.mode === 'ENCRYPT_DECRYPT' ? (
+            blocks.length === 0 ? (
+              <tr>
+                <td className={styles.empty} colSpan={columns.length}>
+                  No message blocks configured
+                </td>
+              </tr>
+            ) : (
+              blocks.map((block) => (
+                <tr key={block.id}>
+                  <td className={styles.seq}>#{block.id}</td>
+                  <td>
+                    <span className={styles.ket}>{block.char}</span>
+                  </td>
+                  <td className={styles.ref}>{block.m}</td>
+                  <td className={styles.ref}>{block.c !== null ? block.c : '-'}</td>
+                  <td className={styles.ref}>
+                    {block.decryptedM !== null
+                      ? `${block.decryptedM} ('${block.decryptedChar}')`
+                      : '-'}
+                  </td>
+                  <td>
+                    {block.status === 'PENDING' && (
+                      <span className={styles.badgeOff}>Pending</span>
+                    )}
+                    {block.status === 'ENCRYPTED' && (
+                      <span className={styles.badgeWarn}>Encrypted</span>
+                    )}
+                    {block.status === 'DECRYPTED' && (
+                      <span className={styles.badgeOk}>Match ✓</span>
+                    )}
+                    {block.status === 'MISMATCH' && (
+                      <span className={styles.badgeDanger}>Error ✗</span>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )
+          ) : visibleAttempts.length === 0 ? (
             <tr>
-              <td className={styles.empty} colSpan={COLUMNS.length}>
-                No transmissions yet
+              <td className={styles.empty} colSpan={columns.length}>
+                No factorization attempts yet
               </td>
             </tr>
           ) : (
-            records.map((r) => (
-              <tr key={r.seqID} className={r.isSifted === undefined ? "" : r.isSifted ? "" : styles.rowGreyed}>
-                <td className={styles.seq}>{r.seqID}</td>
-
+            visibleAttempts.map((attempt) => (
+              <tr key={attempt.id}>
+                <td className={styles.seq}>#{attempt.id}</td>
+                <td className={styles.ref}>{attempt.candidate}</td>
+                <td className={styles.ref}>{attempt.remainder}</td>
                 <td>
-                    <div className={styles.bitAndBaseContainer} >
-                        <span className={styles.bit}>{r.emittedBit}</span>
-                        <span className={styles.basis}>{BASIS_SYMBOL[r.emittedBasis]}</span>
-                    </div>
-                  
-                </td>
-
-                <td>
-                  <span className={styles.ref}>{r.emittedQubitRef}</span>
-                  <span className={styles.ket}>{r.emittedState.ket}</span>
-                </td>
-
-                <td className={styles.intercept}>
-                {r.interceptOptions === undefined ? (
-                <span className={styles.muted}>-</span>
-                ) : r.interceptOptions.isIntercept ? (
-                <span className={styles.badgeWarn}>Intercepted</span>
-                ) : (
-                <span className={styles.badgeOk}>Untouched</span>
-                )}
-                </td>
-
-
-                <td>
-                  {r.receivedState ? (
-                    <>
-                      <span className={r.receivedQubitRef?.toString().split("-")[1] === "retrans" ? styles.refBad : styles.ref}>{r.receivedQubitRef}</span>
-                      <span className={styles.ket}>{r.receivedState.ket}</span>
-                    </>
+                  {attempt.isFactor ? (
+                    <span className={styles.badgeOk}>Factor Found!</span>
                   ) : (
-                    <span className={styles.muted}>-</span>
+                    <span className={styles.badgeDanger}>Not a factor</span>
                   )}
-                </td>
-
-                <td>
-                  {r.receivedBit != null && r.receivedBasis ? (
-                    <div className={styles.bitAndBaseContainer} >
-                      <span className={styles.basis}>{BASIS_SYMBOL[r.receivedBasis]}</span>
-                      <span className={styles.bit}>{r.receivedBit}</span>
-                    </div>
-                  ) : (
-                    <span className={styles.muted}>-</span>
-                  )}
-                </td>
-
-                <td>
-                  {!showSifted ? (
-                    <span className={styles.muted}>-</span>
-                  ) : r.isSifted ? ( isSampledOrLater ? (r.isSacrificed ? (<span className={styles.badgeWarn}>Check Bit</span>) : (<span className={styles.badgeOk}>Key Bit </span>)) : (<span className={styles.badgeOk}>Sifted</span>)) : 
-                  (<span className={styles.badgeDanger}>Discarded</span>)}
                 </td>
               </tr>
             ))

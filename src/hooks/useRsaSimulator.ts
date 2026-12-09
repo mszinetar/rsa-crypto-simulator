@@ -5,7 +5,7 @@ import { useLocalStorage } from './useLocalStorage';
 import { useAudioFeedback } from './useAudioFeedback';
 
 /**
- * Alapértelmezett RSA konfiguráció első indításhoz.
+ * Alapértelmezett konfiguráció
  */
 export const DEFAULT_RSA_CONFIG: RsaConfig = {
   mode: 'ENCRYPT_DECRYPT',
@@ -18,7 +18,7 @@ export const DEFAULT_RSA_CONFIG: RsaConfig = {
 };
 
 /**
- * Központi egyedi hook az RSA szimulátor vezérléséhez.
+ * Egyedi hook a szimulátor vezérléséhez
  * Összefogja az állapotgépet, a LocalStorage perzisztenciát, a requestAnimationFrame
  * alapú időzítést és a számított metrikákat.
  *
@@ -40,7 +40,7 @@ export function useRsaSimulator() {
   const { playStepSound, playSuccessSound, playErrorSound } = useAudioFeedback();
 
   /**
-   * Új konfiguráció mentése és a szimulátor alaphelyzetbe állítása.
+   * Új konfiguráció mentése és a szimulátor alaphelyzetbe állítása
    */
   const applyConfig = useCallback(
     (newConfig: RsaConfig) => {
@@ -52,7 +52,7 @@ export function useRsaSimulator() {
   );
 
   /**
-   * Egyetlen szimulációs lépés végrehajtása.
+   * Egyetlen szimulációs lépés végrehajtása
    */
   const step = useCallback(() => {
     setSimState((prev) => {
@@ -69,7 +69,7 @@ export function useRsaSimulator() {
   }, [playErrorSound, playStepSound, playSuccessSound]);
 
   /**
-   * Automatikus lejátszás indítása.
+   * Automatikus lejátszás indítása
    */
   const start = useCallback(() => {
     if (simState.status === 'COMPLETED' || simState.status === 'FAILED') {
@@ -79,7 +79,7 @@ export function useRsaSimulator() {
   }, [savedConfig, simState.status]);
 
   /**
-   * Szimuláció megszakítása és alaphelyzetbe állítása.
+   * Szimuláció megszakítása és alaphelyzetbe állítása
    */
   const abort = useCallback(() => {
     setIsAutoPlaying(false);
@@ -121,7 +121,7 @@ export function useRsaSimulator() {
   }, [isAutoPlaying, simState.config.mode, simState.status, step]);
 
   /**
-   * Számított teljesítmény- és előrehaladási metrikák a kártyákhoz és a kördiagramhoz.
+   * Számított teljesítmény és előrehaladási metrikák a kártyákhoz és a diagramhoz
    */
   const metrics = useMemo(() => {
     const { keys, blocks, crackAttempts, config, status } = simState;

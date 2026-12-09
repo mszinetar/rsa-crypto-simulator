@@ -2,7 +2,6 @@ import { type MessageBlock, type RsaKeys } from './types';
 
 /**
  * Eldönti egy pozitív egész számról, hogy prímszám-e.
- * Optimalizált 6k ± 1 próbaosztásos algoritmust alkalmaz.
  *
  * @param num A vizsgálandó egész szám
  * @returns Igaz, ha a szám prím, különben hamis

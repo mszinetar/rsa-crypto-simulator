@@ -1,41 +1,54 @@
-import { Panel } from "../Panel/Panel";
-import { BadgeInfo, CircleCheckIcon, CircleIcon } from "lucide-react";
-import { PHASE_ORDER } from "../../config/simulatorConfig";
-import styles from "./TopRow.module.css";
-import { type SimulatorPhase } from "../../config/simulatorConfig";
+import { Panel } from '../Panel/Panel';
+import { BadgeInfo, CircleCheckIcon, CircleIcon } from 'lucide-react';
+import styles from './TopRow.module.css';
+import type { RsaSimulationState } from '../../../core/types';
+import { getStatusSteps } from '../../config/simulatorConfig';
 
-const STEPS: { label: string; phase: SimulatorPhase }[] = [
-  { label: "Setup",       phase: "CONFIGURED" },
-  { label: "Started",     phase: "PREPARED" },
-  { label: "Transmitted", phase: "TRANSMITTED" },
-  { label: "Measured",    phase: "MEASURED" },
-  { label: "Sifted",      phase: "SIFTED" },
-  { label: "Sampled",     phase: "SAMPLED" },
-  { label: "Reconciled",  phase: "RECONCILED" },
-  { label: "Confirmed",   phase: "CONFIRMED" },
-];
+/**
+ * A StatusPanel komponens propjai.
+ */
+export type StatusPanelProps = {
+  /** Szimulátor állapota */
+  simState: RsaSimulationState;
+};
 
-type StatusPanelProps = { phase?: SimulatorPhase };
+/**
+ * A 4 fázisú végrehajtási folyamatjelző panel (Stepper).
+ */
+export default function StatusPanel({ simState }: StatusPanelProps) {
+  const { config, keys, status, blocks, crackAttempts } = simState;
+  const stepLabels = getStatusSteps(config.mode);
 
-export default function StatusPanel({ phase = "UNINITIALISED" }: StatusPanelProps) {
-  const reached = PHASE_ORDER.indexOf(phase);
-  const isDone = (p: SimulatorPhase) => reached >= PHASE_ORDER.indexOf(p);
+  const step1Done = true;
+  const step2Done = keys !== null;
+  const step3Done =
+    config.mode === 'ENCRYPT_DECRYPT'
+      ? blocks.some((b) => b.status === 'ENCRYPTED' || b.status === 'DECRYPTED')
+      : crackAttempts.length > 0;
+  const step4Done = status === 'COMPLETED';
 
-  const doneCount = STEPS.filter((s) => isDone(s.phase)).length;
+  const flags = [step1Done, step2Done, step3Done, step4Done];
+  const doneCount = flags.filter(Boolean).length;
 
   return (
-    <Panel title="Status" icon={<BadgeInfo />}>
+    <Panel title="Status" icon={<BadgeInfo size={18} />}>
       <div className={styles.progressHeader}>
-        <span className={styles.progressLabel}>Progress</span>
-        <span className={styles.progressCount}>{doneCount} of {STEPS.length} steps</span>
+        <span className={styles.progressLabel}>Steps</span>
+        <span className={styles.progressCount}>
+          {doneCount} of {stepLabels.length}
+        </span>
       </div>
 
-      <ul className={styles.steps}>
-        {STEPS.map(({ label, phase: p }) => {
-          const done = isDone(p);
+      <ul className={styles.steps} style={{ gridTemplateRows: 'repeat(4, auto)' }}>
+        {stepLabels.map((label, index) => {
+          const done = flags[index];
           return (
             <li key={label} className={done ? styles.stepDone : styles.stepPending}>
-              {done ? <CircleCheckIcon color="#24B853" size={16} aria-hidden /> : <CircleIcon size={16} aria-hidden />}
+              {done ? (
+                <CircleCheckIcon color="#24B853" size={16} aria-hidden />
+              ) : (
+                <CircleIcon size={16} aria-hidden />
+              )}
               {label}
             </li>
           );

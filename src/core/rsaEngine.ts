@@ -65,7 +65,7 @@ export function initializeSimulation(config: RsaConfig): RsaSimulationState {
     logs: [
       createLogEntry(
         'SYSTEM',
-        `Szimulátor konfigurálva (${config.mode === 'ENCRYPT_DECRYPT' ? 'Titkosítás / Visszafejtés' : 'Kulcstörés támadás'}).`,
+        `Configured (${config.mode === 'ENCRYPT_DECRYPT' ? 'Encrypt/Decrypt' : 'Crack'}).`,
         'success'
       ),
     ],
@@ -95,7 +95,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
         logs.push(
           createLogEntry(
             'KEYGEN',
-            `Kulcspár előállítva: n = ${generatedKeys.n}, φ(n) = ${generatedKeys.phi}, publikus e = ${generatedKeys.e}, titkos d = ${generatedKeys.d}.`,
+            `Keys generated: n=${generatedKeys.n}, φ=${generatedKeys.phi}, e=${generatedKeys.e}, d=${generatedKeys.d}`,
             'success'
           )
         );
@@ -112,7 +112,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
         logs.push(
           createLogEntry(
             'CRACK',
-            `Célpont nyilvános kulcs rögzítve: (e=${publicOnlyKeys.e}, n=${publicOnlyKeys.n}). Faktorizáció indítása...`,
+            `Target public key: (e=${publicOnlyKeys.e}, n=${publicOnlyKeys.n}). Factoring...`,
             'warning'
           )
         );
@@ -125,8 +125,8 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
         };
       }
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Ismeretlen kulcsgenerálási hiba.';
-      logs.push(createLogEntry('SYSTEM', `Hiba: ${errorMsg}`, 'error'));
+      const errorMsg = err instanceof Error ? err.message : 'Key generation failed.';
+      logs.push(createLogEntry('SYSTEM', `Error: ${errorMsg}`, 'error'));
       return {
         ...prev,
         status: 'FAILED',
@@ -140,7 +140,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
   if (prev.config.mode === 'ENCRYPT_DECRYPT') {
     const idx = prev.currentBlockIndex;
     if (idx >= prev.blocks.length) {
-      logs.push(createLogEntry('CRYPTO', 'Minden üzenetblokk feldolgozása befejeződött.', 'success'));
+      logs.push(createLogEntry('CRYPTO', 'All blocks processed.', 'success'));
       return { ...prev, status: 'COMPLETED', stepCount: nextStepCount, logs };
     }
 
@@ -156,7 +156,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
         logs.push(
           createLogEntry(
             'CRYPTO',
-            `Blokk #${block.id} ('${block.char}' = ${block.m}) >= n (${n}), nem titkosítható!`,
+            `Block #${block.id} ('${block.char}'=${block.m}) >= n (${n})`,
             'error'
           )
         );
@@ -177,7 +177,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
       logs.push(
         createLogEntry(
           'CRYPTO',
-          `[Titkosítás] Blokk #${block.id} ('${block.char}'): ${block.m}^${e} mod ${n} = ${cipherValue}`,
+          `[Encrypt] #${block.id} ('${block.char}'): ${block.m}^${e} mod ${n} = ${cipherValue}`,
           'info'
         )
       );
@@ -205,7 +205,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
       logs.push(
         createLogEntry(
           'CRYPTO',
-          `[Visszafejtés] Blokk #${block.id}: ${block.c}^${d} mod ${n} = ${decryptedValue} ('${decryptedChar}') — ${isMatch ? 'EGYEZIK' : 'ELTÉRÉS'}`,
+          `[Decrypt] #${block.id}: ${block.c}^${d} mod ${n} = ${decryptedValue} ('${decryptedChar}') — ${isMatch ? 'MATCH' : 'MISMATCH'}`,
           isMatch ? 'success' : 'error'
         )
       );
@@ -215,7 +215,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
 
       if (isAllDone) {
         logs.push(
-          createLogEntry('SYSTEM', 'Szimuláció sikeresen lezárult: teljes üzenet visszaállítva.', 'success')
+          createLogEntry('SYSTEM', 'Completed: message restored.', 'success')
         );
       }
 
@@ -240,7 +240,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
     for (let i = 0; i < prev.config.crackBatchSize; i++) {
       if (candidate > limit) {
         logs.push(
-          createLogEntry('CRACK', `Keresési tér (√${n} ≈ ${limit}) kimerítve, nem található osztó.`, 'error')
+          createLogEntry('CRACK', `Search space (√${n} ≈ ${limit}) exhausted.`, 'error')
         );
         return {
           ...prev,
@@ -270,14 +270,14 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
         logs.push(
           createLogEntry(
             'CRACK',
-            `TALÁLAT! Osztó megtalálva: p = ${foundP}, q = ${foundQ} (${newAttempts.length}. próbálkozás).`,
+            `Factor found: p=${foundP}, q=${foundQ} (#${newAttempts.length})`,
             'success'
           )
         );
         logs.push(
           createLogEntry(
             'KEYGEN',
-            `Titkos kulcs rekonstruálva: φ(n) = ${recoveredPhi} -> d = ${recoveredD}!`,
+            `Private key recovered: φ=${recoveredPhi}, d=${recoveredD}`,
             'success'
           )
         );
@@ -300,7 +300,7 @@ export function executeSimulationStep(prev: RsaSimulationState): RsaSimulationSt
     logs.push(
       createLogEntry(
         'CRACK',
-        `Vizsgálva ${prev.nextCandidate}..${candidate - 2} között (${newAttempts.length} jelölt tesztelve). Nincs találat.`,
+        `Tested ${prev.nextCandidate}..${candidate - 2} (${newAttempts.length} total). No factor.`,
         'info'
       )
     );

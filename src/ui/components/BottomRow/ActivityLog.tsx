@@ -1,13 +1,30 @@
-import { useEffect, useRef } from "react";
-import { Panel } from "../Panel/Panel";
-import { Tile } from "../Tile/Tile";
-import { type LogEntry } from "../../config/simulatorConfig";
-import { Activity } from "lucide-react";
+import { useEffect, useRef } from 'react';
+import { Panel } from '../Panel/Panel';
+import { Tile } from '../Tile/Tile';
+import type { LogEntry } from '../../../core/types';
+import { Activity } from 'lucide-react';
 
-type ActivityLogProps = {
+/**
+ * Az ActivityLog komponens propjai.
+ */
+export type ActivityLogProps = {
+  /** eseménynapló bejegyzések */
   logs: LogEntry[];
 };
 
+const SEVERITY_TO_TONE: Record<
+  LogEntry['severity'],
+  'grey' | 'green' | 'peach' | 'red'
+> = {
+  info: 'grey',
+  success: 'green',
+  warning: 'peach',
+  error: 'red',
+};
+
+/**
+ * Valós idejű matematikai és rendszer-eseménynapló panel automatikus görgetéssel.
+ */
 export default function ActivityLog({ logs }: ActivityLogProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -20,7 +37,7 @@ export default function ActivityLog({ logs }: ActivityLogProps) {
     const distance = target - start;
     if (distance <= 0) return;
 
-    const duration = 600; 
+    const duration = 450;
     let startTime: number | null = null;
     let frameId: number;
 
@@ -42,20 +59,25 @@ export default function ActivityLog({ logs }: ActivityLogProps) {
   }, [logs.length]);
 
   return (
-    <Panel title="Activity Log" icon={<Activity />}>
+    <Panel title="Activity Log" icon={<Activity size={18} />}>
       <div
         ref={containerRef}
         style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "0.5rem",
-          overflowY: "auto",
-          maxHeight: "200px",
-          whiteSpace: "pre-line"
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.5rem',
+          overflowY: 'auto',
+          maxHeight: '200px',
+          whiteSpace: 'pre-line',
         }}
       >
-        {logs.map((l, idx) => (
-          <Tile key={idx} label={l.title} value={l.message} tone={l.type} />
+        {logs.map((entry) => (
+          <Tile
+            key={entry.id}
+            label={`[${entry.timestamp}] ${entry.phase}`}
+            value={entry.message}
+            tone={SEVERITY_TO_TONE[entry.severity]}
+          />
         ))}
       </div>
     </Panel>

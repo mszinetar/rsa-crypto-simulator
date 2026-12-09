@@ -1,20 +1,25 @@
-import styles from "./Header.module.css";
-import { AsteriskIcon } from "lucide-react";
-import { GitHubIcon } from "../../../assets/GithubIcon";
+import styles from './Header.module.css';
+import { KeyRound } from 'lucide-react';
+import { GitHubIcon } from '../../../assets/GithubIcon';
 
+/**
+ * Alkalmazás fejléc komponens az RSA szimulátor címével és GitHub hivatkozásával.
+ */
 export default function Header() {
   return (
     <header className={styles.header}>
       <div className={styles.brand}>
         <span className={styles.logo} aria-hidden="true">
-          <AsteriskIcon size={18} />
+          <KeyRound size={18} />
         </span>
-        <span className={styles.title}>BB84 Quantum Key Distribution Simulator</span>
+        <span className={styles.title}>RSA Encryption &amp; Key Cracking Simulator</span>
       </div>
 
       <nav className={styles.links} aria-label="Primary">
         <a
-          href="https://github.com/mszinetar/bb84-qkd-simulator"
+          href="https://github.com/mszinetar/rsa-crypto-simulator"
+          target="_blank"
+          rel="noreferrer"
           aria-label="GitHub repository"
         >
           <GitHubIcon />

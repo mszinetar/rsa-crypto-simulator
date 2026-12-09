@@ -1,24 +1,50 @@
-import { Panel } from "../Panel/Panel";
-import { Joystick, CircleStop, StepForward } from "lucide-react";
-import { Button } from "../Button/Button";
-import styles from "./TopRow.module.css";
-import type { SimulatorPhase } from "../../config/simulatorConfig";
+import { Panel } from '../Panel/Panel';
+import { Joystick, CircleStop, StepForward } from 'lucide-react';
+import { Button } from '../Button/Button';
+import styles from './TopRow.module.css';
+import type { SimulationStatus } from '../../../core/types';
 
-type ControlPanelProps = {
-  onStep?: () => void;
-  onAbort?: () => void;
-  phase: SimulatorPhase;
+/**
+ * A ControlPanel komponens propjai.
+ */
+export type ControlPanelProps = {
+  /** Szimuláció aktuális állapota */
+  status: SimulationStatus;
+  /** Automatikus lejátszás fut-e */
+  isAutoPlaying: boolean;
+  /** Manuális léptetés */
+  onStep: () => void;
+  /** Szimuláció leállítása / alaphelyzetbe állítása */
+  onAbort: () => void;
 };
 
-export default function ControlPanel({ phase, onStep, onAbort }: ControlPanelProps) {
+/**
+ * Lépésenkénti (Step) és leállító (Abort) vezérlőgombokat tartalmazó panel.
+ */
+export default function ControlPanel({
+  status,
+  isAutoPlaying,
+  onStep,
+  onAbort,
+}: ControlPanelProps) {
+  const canStep =
+    !isAutoPlaying && (status === 'READY' || status === 'RUNNING' || status === 'PAUSED');
+  const canAbort = status !== 'UNINITIALISED';
 
-  const CAN_STEP: SimulatorPhase[] = ["PREPARED","TRANSMITTED","MEASURED","SIFTED", "SAMPLED", "RECONCILED"];
-  const CAN_ABORT: SimulatorPhase[] = ["CONFIGURED","PREPARED","TRANSMITTED","MEASURED","SIFTED", "SAMPLED", "RECONCILED"];
   return (
-    <Panel title="Controls" icon={<Joystick />} shadow={true}>
-     <div className={styles.controls}>
-        <Button disabled={!CAN_STEP.includes(phase)} icon={<StepForward />} onClick={onStep}>Step</Button>
-        <Button disabled={!CAN_ABORT.includes(phase)} variant="danger" icon={<CircleStop />} onClick={onAbort}>Abort</Button>
+    <Panel title="Controls" icon={<Joystick size={18} />} shadow={true}>
+      <div className={styles.controls}>
+        <Button disabled={!canStep} icon={<StepForward size={16} />} onClick={onStep}>
+          Step
+        </Button>
+        <Button
+          disabled={!canAbort}
+          variant="danger"
+          icon={<CircleStop size={16} />}
+          onClick={onAbort}
+        >
+          Abort
+        </Button>
       </div>
     </Panel>
   );

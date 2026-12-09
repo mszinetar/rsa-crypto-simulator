@@ -1,18 +1,28 @@
-import { ClipboardPen } from "lucide-react";
-import { Panel } from "../Panel/Panel";
-import LedgerTable from "./LedgerTable";
-import { PHASE_ORDER, type SimulatorPhase, type SimulatorState } from "../../config/simulatorConfig";
-import type { TransmitRecord } from "../../../core/types";
+import { ClipboardPen } from 'lucide-react';
+import { Panel } from '../Panel/Panel';
+import LedgerTable from './LedgerTable';
+import type { RsaSimulationState } from '../../../core/types';
 
-type Props = { records: TransmitRecord[]; phase: SimulatorPhase, state: SimulatorState };
+/**
+ * A LedgerPanel komponens propjai.
+ */
+export type LedgerPanelProps = {
+  /** Szimulátor állapota */
+  simState: RsaSimulationState;
+};
 
-export default function LedgerPanel({ records, phase, state}: Props) {
-  const qberAbort = (state.abortReason !== undefined) &&  (state.abortReason === "QberViolation");
-  const showSifted = PHASE_ORDER.indexOf(phase) >= PHASE_ORDER.indexOf("SIFTED") || qberAbort;
+/**
+ * A tételes adat-táblázatot keretező alsó panel.
+ */
+export default function LedgerPanel({ simState }: LedgerPanelProps) {
+  const title =
+    simState.config.mode === 'ENCRYPT_DECRYPT'
+      ? 'Ciphertext & Block Ledger'
+      : 'Factorization Search Ledger';
 
   return (
-    <Panel title="Ledger" icon={<ClipboardPen />}>
-      <LedgerTable records={records} showSifted={showSifted} phase={phase}/>
+    <Panel title={title} icon={<ClipboardPen size={18} />}>
+      <LedgerTable simState={simState} />
     </Panel>
   );
 }

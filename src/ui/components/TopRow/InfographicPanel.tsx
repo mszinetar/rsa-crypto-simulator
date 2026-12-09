@@ -1,12 +1,17 @@
-import { ChartColumnBig, CircleHelp } from "lucide-react";
-import { Panel } from "../Panel/Panel";
-import { Tile } from "../Tile/Tile";
-import { type SimulatorState } from "../../config/simulatorConfig";
-import { binaryEntropy } from "../../../core/postProcessor";
-import { PHASE_ORDER } from "../../config/simulatorConfig";
+import { Panel } from '../Panel/Panel';
+import { Tile } from '../Tile/Tile';
+import type { RsaSimulationState } from '../../../core/types';
+import type { useRsaSimulator } from '../../../hooks/useRsaSimulator';
+import { ChartColumnBig } from 'lucide-react';
 
-type InfographicPanelProps = {
-  state: SimulatorState;
+/**
+ * Az InfographicPanel komponens propjai.
+ */
+export type InfographicPanelProps = {
+  /** Szimulátor állapota */
+  simState: RsaSimulationState;
+  /** Számított előrehaladási és fázisadatok */
+  metrics: ReturnType<typeof useRsaSimulator>['metrics'];
 };
 
 type ColumnDatum = {
@@ -16,29 +21,13 @@ type ColumnDatum = {
   color: string;
 };
 
-function calculateZeroYieldCutoff(rawLen: number, parityLeaked: number): number {
-  if (rawLen <= 0) return 0.11;
-  const targetEntropy = 1 - parityLeaked / rawLen;
-  if (targetEntropy <= 0) return 0;
-  if (targetEntropy >= 1) return 0.5;
-
-  let low = 0;
-  let high = 0.5;
-  for (let i = 0; i < 30; i++) {
-    const mid = (low + high) / 2;
-    if (binaryEntropy(mid) < targetEntropy) {
-      low = mid;
-    } else {
-      high = mid;
-    }
-  }
-  return (low + high) / 2;
-}
-
+/**
+ * SVG alapú oszlopdiagram az RSA blokkok vagy a faktorizációs keresési tér vizualizációjához.
+ */
 function VectorColumnChart({
   data,
-  width = 230,
-  height = 210,
+  width = 235,
+  height = 200,
 }: {
   data: ColumnDatum[];
   width?: number;
@@ -64,7 +53,7 @@ function VectorColumnChart({
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      style={{ display: "block", overflow: "visible" }}
+      style={{ display: 'block', overflow: 'visible' }}
     >
       {[0.25, 0.5, 0.75, 1].map((ratio) => {
         const y = baselineY - ((maxVal * ratio) / scaleMax) * plotHeight;
@@ -98,15 +87,10 @@ function VectorColumnChart({
         );
         const x = padLeft + idx * slotWidth + (slotWidth - barWidth) / 2;
         const y = baselineY - barHeight;
-        const formattedVal = Number.isInteger(item.value)
-          ? `${item.value}`
-          : item.value.toFixed(1);
 
         return (
           <g key={item.label}>
-            <title>{`${item.label}: ${formattedVal} bits`}</title>
-
-            {/* Bar */}
+            <title>{`${item.label}: ${item.value}`}</title>
             {barHeight > 0 && (
               <rect
                 x={x}
@@ -129,7 +113,7 @@ function VectorColumnChart({
               fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
               fill="#111"
             >
-              {formattedVal}
+              {item.value}
             </text>
 
             <text
@@ -149,131 +133,134 @@ function VectorColumnChart({
   );
 }
 
-export default function InfographicPanel({ state }: InfographicPanelProps) {
-  const isReconciledOrLater = PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf("RECONCILED");
-
-  const metrics = state.metrics;
-  const hasData = Boolean(
-   isReconciledOrLater && metrics && metrics.senderRawKey.length > 0 && state.phase !== "ABORTED"
-  );
-
-  const rawSiftedLen = metrics?.senderRawKey.length ?? 0;
-  const quantumLeak =
-    hasData && metrics ? rawSiftedLen * binaryEntropy(metrics.qber) : 0;
-  const parityLeak = hasData && metrics ? metrics.parityBitsLeaked : 0;
-  const netExtractable = hasData && metrics ? metrics.secureKeyLength : 0;
-
-  const batchSize = state.config?.numBits ?? state.records.length;
-  const overallYieldPct =
-    hasData && batchSize > 0
-      ? ((netExtractable / batchSize) * 100).toFixed(1)
-      : null;
-
-  const cutoffQber =
-    hasData && metrics
-      ? calculateZeroYieldCutoff(rawSiftedLen, parityLeak)
-      : null;
+/**
+ * Vizuális előrehaladási és kriptográfiai eloszlási infografika panel.
+ */
+export default function InfographicPanel({ simState, metrics }: InfographicPanelProps) {
+  const { config, blocks, crackAttempts, stepCount } = simState;
+  const hasStarted = stepCount > 0;
 
   const colors = {
-    raw: "#FBBF77",    
-    quantum: "#F97316",
-    parity: "#C2410C", 
-    net: "#9A3412",    
+    c1: '#FBBF77',
+    c2: '#F97316',
+    c3: '#C2410C',
+    c4: '#9A3412',
   };
 
-  const columnData: ColumnDatum[] = [
-    { shortLabel: "Raw", label: "Raw Sifted Key", value: rawSiftedLen, color: colors.raw },
-    { shortLabel: "Q-Leak", label: "Quantum Leak", value: quantumLeak, color: colors.quantum },
-    { shortLabel: "P-Leak", label: "Parity Leak", value: parityLeak, color: colors.parity },
-    { shortLabel: "Secret", label: "Net Extractable", value: netExtractable, color: colors.net },
-  ];
+  const isEncryptMode = config.mode === 'ENCRYPT_DECRYPT';
+
+  const pendingCount = blocks.filter((b) => b.status === 'PENDING').length;
+  const encryptedCount = blocks.filter((b) => b.status === 'ENCRYPTED').length;
+  const decryptedCount = blocks.filter((b) => b.status === 'DECRYPTED').length;
+
+  const maxDivisor = Math.floor(Math.sqrt(metrics.n));
+  const remainingCandidates = Math.max(0, metrics.totalCount - crackAttempts.length);
+
+  const columnData: ColumnDatum[] = isEncryptMode
+    ? [
+        { shortLabel: 'Total', label: 'Total Blocks', value: blocks.length, color: colors.c1 },
+        { shortLabel: 'Pending', label: 'Pending Blocks', value: pendingCount, color: colors.c2 },
+        { shortLabel: 'Cipher', label: 'Encrypted Only', value: encryptedCount, color: colors.c3 },
+        { shortLabel: 'Verified', label: 'Decrypted', value: decryptedCount, color: colors.c4 },
+      ]
+    : [
+        { shortLabel: '√n Bound', label: 'Max Trial Divisor', value: maxDivisor, color: colors.c1 },
+        { shortLabel: 'Space', label: 'Odd Candidates', value: metrics.totalCount, color: colors.c2 },
+        { shortLabel: 'Tested', label: 'Tested Divisors', value: crackAttempts.length, color: colors.c3 },
+        { shortLabel: 'Left', label: 'Remaining Candidates', value: remainingCandidates, color: colors.c4 },
+      ];
 
   return (
-    <Panel title="Infographic Key Yield" icon={<ChartColumnBig size={20} />} shadow={true}>
+    <Panel
+      title="Infographic"
+      icon={<ChartColumnBig size={20} />}
+      shadow={true}
+    >
       <div
         style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "0.75rem",
-          marginTop: "0.75rem",
-          height: "calc(100% - 2.5rem)",
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.75rem',
+          marginTop: '0.75rem',
+          height: 'calc(100% - 2.5rem)',
         }}
       >
         <div
           style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            background: "var(--sky)",
-            border: "2px solid var(--ink, #000)",
-            borderRadius: "var(--radius-tile, 12px)",
-            padding: "0.45rem 0.75rem",
-            fontSize: "0.8rem",
-            marginBottom: "0.5rem",
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            background: 'var(--sky)',
+            border: '2px solid var(--ink, #000)',
+            borderRadius: 'var(--radius-tile, 12px)',
+            padding: '0.45rem 0.75rem',
+            fontSize: '0.8rem',
+            marginBottom: '0.5rem',
           }}
         >
-        <span style={{
-              fontWeight: 700,
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            }}
-          >
-        Key rate
-        </span>
-          
           <span
             style={{
               fontWeight: 700,
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
             }}
           >
-            {overallYieldPct !== null ? `${overallYieldPct}% yield` : "- % yield"}
+            Completion Progress
+          </span>
+
+          <span
+            style={{
+              fontWeight: 700,
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            }}
+          >
+            {metrics.progressPercent}% done
           </span>
         </div>
 
         <div
           style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "stretch",
-            gap: "1rem",
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'stretch',
+            gap: '1rem',
             flex: 1,
           }}
         >
           <div
             style={{
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              alignItems: "center",
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              alignItems: 'center',
               flex: 1,
             }}
           >
             <div
               style={{
                 flex: 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "100%",
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
               }}
             >
-              {hasData ? (
+              {hasStarted ? (
                 <VectorColumnChart data={columnData} width={235} height={200} />
               ) : (
                 <div
                   style={{
-                    width: "100%",
-                    height: "220px",
-                    marginBottom: "1.25rem",
-                    borderRadius: "14px",
-                    border: "2px dashed #444",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#666",
-                    fontSize: "0.9rem",
-                    textAlign: "center",
-                    padding: "1rem",
+                    width: '100%',
+                    height: '220px',
+                    marginBottom: '1.25rem',
+                    borderRadius: '14px',
+                    border: '2px dashed #444',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#666',
+                    fontSize: '0.9rem',
+                    textAlign: 'center',
+                    padding: '1rem',
                   }}
                 >
                   Nothing to show here yet.
@@ -281,60 +268,33 @@ export default function InfographicPanel({ state }: InfographicPanelProps) {
               )}
             </div>
 
-            <div
-              style={{ position: "relative", width: "100%" }}
-            >
+            <div style={{ position: 'relative', width: '100%' }}>
               <Tile
-                label="Zero-Yield Cutoff"
-                value={cutoffQber !== null ? `${(cutoffQber * 100).toFixed(2)}% QBER` : "- % QBER"}
+                label="Security Strength"
+                value={`${metrics.bitLength}-bit modulus (n = ${metrics.n})`}
                 tone="sky"
-              />
-              <CircleHelp
-                size={18}
-                style={{
-                  position: "absolute",
-                  right: "0.75rem",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  pointerEvents: "none",
-                }}
               />
             </div>
           </div>
 
           <div
             style={{
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              gap: "0.5rem",
-              width: "155px",
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              width: '155px',
             }}
           >
-            <Tile
-              label="Raw Sifted Key"
-              value={hasData ? `${rawSiftedLen} bits` : "-"}
-              tone="grey"
-              swatch={colors.raw}
-            />
-            <Tile
-              label="Quantum Leak"
-              value={hasData ? `${quantumLeak.toFixed(1)} bits` : "-"}
-              tone="grey"
-              swatch={colors.quantum}
-            />
-            <Tile
-              label="Parity Leak"
-              value={hasData ? `${parityLeak} bits` : "-"}
-              tone="grey"
-              swatch={colors.parity}
-            />
-            <Tile
-              label="Net Extractable"
-              value={hasData ? `${netExtractable} bits` : "-"}
-              tone="grey"
-              swatch={colors.net}
-            />
+            {columnData.map((item) => (
+              <Tile
+                key={item.label}
+                label={item.label}
+                value={hasStarted ? String(item.value) : '-'}
+                tone="grey"
+                swatch={item.color}
+              />
+            ))}
           </div>
         </div>
       </div>

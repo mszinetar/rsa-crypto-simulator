@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 
 /**
- * Egyedi React hook a böngésző Local Storage API-jának típusbiztos kezeléséhez.
- * Automatikusan szinkronizálja az állapotot a megadott kulcs alá.
+ * Egyedi React hook a böngésző Local Storage API-jának típusbiztos kezeléséhez
+ * Automatikusan szinkronizálja az állapotot a megadott kulcs alá
  *
  * @template T A tárolt adat típusa
  * @param key LocalStorage kulcs neve

@@ -1,346 +1,218 @@
-import { Panel } from "../Panel/Panel";
-import { Satellite, Ghost, Rocket, BadgeX, BadgePlus, MoveRight, CircleAlert, Funnel, FunnelX, OctagonX, Hammer, CircleCheck } from "lucide-react";
-import { type ReactNode } from "react";
-import { Button } from "../Button/Button";
-import { type SimulatorPhase, type SimulatorState, PHASE_ORDER } from "../../config/simulatorConfig";
+import { Panel } from '../Panel/Panel';
+import {
+  Cpu,
+  KeyRound,
+  Lock,
+  Unlock,
+  ShieldAlert,
+  CircleCheck,
+  OctagonX,
+  Play,
+  Settings,
+  RotateCcw,
+} from 'lucide-react';
+import { Button } from '../Button/Button';
+import type { RsaSimulationState } from '../../../core/types';
 
-type TransmissionPanelProps = {
-   state: SimulatorState;
-   onConfigure: () => void;
-   onStart: () => void;
-   onRestart: () => void;
+export type TransmissionPanelProps = {
+  /** Szimulátor állapota */
+  simState: RsaSimulationState;
+  /** Automatikus lejátszás állapota */
+  isAutoPlaying: boolean;
+  /** Konfigurációs ablak megnyitása */
+  onConfigure: () => void;
+  /** Automatikus lejátszás indítása */
+  onStart: () => void;
+  /** Szimuláció alaphelyzetbe állítása */
+  onRestart: () => void;
 };
 
-export default function TransmissionPanel({ state, onConfigure, onStart, onRestart }: TransmissionPanelProps) {
-  const views: Record<SimulatorPhase, ReactNode> = {
-    UNINITIALISED: <EmptyView onConfigure={onConfigure} />,
-    CONFIGURED:    <ConfiguredView onStart={onStart} />,
-    PREPARED:      <ActiveView state={state} />,
-    TRANSMITTED:   <ActiveView state={state} />,
-    MEASURED:      <ActiveView state={state} />,
-    SIFTED:        <ActiveView state={state} />,
-    SAMPLED:        <ActiveView state={state} />,
-    RECONCILED:        <ActiveView state={state} />,
-    CONFIRMED:     <ConfirmedView state={state} onRestart={onRestart} />,
-    ABORTED:       <AbortedView onRestart={onRestart} state={state}/>,
-  };
-  return (
-    <Panel title="Transmission" icon={< Satellite/>} shadow={true}>{views[state.phase]}</Panel>
-  );
-}
+/**
+ * Az RSA kriptográfiai motor pillanatnyi állapotát, az aktív blokk- vagy törési
+ * műveletet, valamint a fő vezérlőgombokat megjelenítő panel.
+ */
+export default function TransmissionPanel({
+  simState,
+  isAutoPlaying,
+  onConfigure,
+  onStart,
+  onRestart,
+}: TransmissionPanelProps) {
+  const { status, config, keys, blocks, currentBlockIndex, crackAttempts, crackedFactors } =
+    simState;
 
-function EmptyView({ onConfigure }: { onConfigure: () => void }) {
-  return (
-    <div
-      style={{
-        marginTop: "2rem",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-end",
-        width: "100%",
-      }}
-    >
-      <div>
-        <Ghost size={48} strokeWidth={1.5} style={{ color: "var(--muted, #666)" }} />
-        <h3 style={{ margin: "0.75rem 0 0.25rem", fontSize: "1.25rem", fontWeight: 700 }}>
-          Setup
-        </h3>
-        <p style={{ margin: 0, color: "var(--muted, #666)",  }}>
-          Configure the simulation to begin
-        </p>
-      </div>
-
-      <Button variant="primary" onClick={onConfigure}>
-        Configure
-      </Button>
-    </div>
-  );
-}
-
-function ConfiguredView({ onStart }: { onStart: () => void }) {
-    return (
-    <div
-      style={{
-        marginTop: "2rem",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-end",
-        width: "100%",
-      }}
-    >
-      <div>
-        <Rocket size={48} strokeWidth={1.5} style={{ color: "var(--muted, #666)" }} />
-        <h3 style={{ margin: "0.75rem 0 0.25rem", fontSize: "1.25rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.25rem" }}>
-          <div style={{ background: "var(--ok-light)", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "99px", width: "20px", height: "20px" }}>
-            <div style={{ background: "var(--ok)", borderRadius: "99px", width: "10px", height: "10px" }}></div>
-          </div>
-          Ready
-        </h3>
-        <p style={{ margin: 0, color: "var(--muted, #666)" }}>
-          Simulation configured successfully
-        </p>
-      </div>
-
-      <Button variant="primary" onClick={onStart}>
-        Start
-      </Button>
-    </div>
-  );
-}
-
-function ActiveView({ state }: { state: SimulatorState }) {
-  const isTransmittedOrLater = PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf("TRANSMITTED");
-  const isMeasuredOrLater = PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf("MEASURED");
-  const isSiftedOrLater = PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf("SIFTED");
-  const isReconciledOrLater = PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf("RECONCILED");
-
-  let rawKeyCursor = 0;
+  const isCompleted = status === 'COMPLETED';
+  const isFailed = status === 'FAILED';
+  const activeBlock = blocks[currentBlockIndex];
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.5rem",
-        maxHeight: "160px",
-        overflowY: "auto",
-        paddingRight: "0.5rem",
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-      }}
+    <Panel
+      title="Simulation"
+      icon={<Cpu size={18} />}
+      shadow={true}
+      action={
+        <Button onClick={onConfigure} disabled={isAutoPlaying}>
+          <Settings size={14} /> Configure
+        </Button>
+      }
     >
-      {state.records.map((record, idx) => {
-        const isError = record.emittedBit !== record.receivedBit;
-
-        const keyIndex = record.isFinalKeyBit ? rawKeyCursor++ : -1;
-        const reconciledBit =
-          keyIndex !== -1 && state.metrics?.reconciledKey?.[keyIndex] !== undefined
-            ? state.metrics.reconciledKey[keyIndex]
-            : record.receivedBit;
-
-        const isFixed = reconciledBit === record.emittedBit;
-
-        return (
-          <div
-            key={idx}
-            style={{
-              display: "grid",
-              gridTemplateColumns: "70px 24px 24px 70px 24px 24px 24px 28px 24px 28px",
-              alignItems: "center",
-              justifyItems: "center",
-              columnGap: "0.5rem",
-              opacity: record.isSacrificed ? "0.2" : "1",
-            }}
-          >
-            <div
-              style={{
-                background: "var(--sky)",
-                padding: "0.25rem 0.5rem",
-                borderRadius: "10px",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                width: "100%",
-                justifyContent: "center",
-              }}
-            >
-              <span>{record.emittedBit}</span>
-              {record.emittedBasis === "rectilinear" ? <BadgePlus size={18} /> : <BadgeX size={18} />}
+      {isCompleted ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.75rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <CircleCheck size={32} strokeWidth={1.75} style={{ color: 'var(--ok)' }} />
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>
+                  {config.mode === 'ENCRYPT_DECRYPT'
+                    ? 'Message Verified & Decrypted'
+                    : 'Private Key Reconstructed!'}
+                </h3>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--muted, #666)' }}>
+                  {config.mode === 'ENCRYPT_DECRYPT'
+                    ? `${blocks.length} blocks processed with n = ${keys?.n}`
+                    : `Factors found: p = ${crackedFactors?.p}, q = ${crackedFactors?.q}`}
+                </p>
+              </div>
             </div>
 
-            
-            {isTransmittedOrLater ? (
-              <MoveRight size={18} color={record.interceptOptions?.isIntercept ? "var(--danger)" : "var(--ok)"} />
-            ) : (
-              <span />
-            )}
-
-            
-            {isTransmittedOrLater ? (
-              record.interceptOptions?.isIntercept ? (
-                <CircleAlert size={18} color="var(--danger)" />
-              ) : (
-                <MoveRight size={18} color="var(--ok)" />
-              )
-            ) : (
-              <span />
-            )}
-
-            
-            {isMeasuredOrLater ? (
-              <div
-                style={{
-                  background: "var(--sky)",
-                  padding: "0.25rem 0.5rem",
-                  borderRadius: "10px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  width: "100%",
-                  justifyContent: "center",
-                }}
-              >
-                {record.receivedBasis === "rectilinear" ? <BadgePlus size={18} /> : <BadgeX size={18} />}
-                <span>{record.receivedBit}</span>
-              </div>
-            ) : (
-              <span />
-            )}
-
-            {isSiftedOrLater ? <MoveRight size={18} /> : <span />}
-
-            {isSiftedOrLater ? (
-              record.isSifted ? <Funnel size={18} color="var(--ok)" /> : <FunnelX size={18} color="var(--danger)" />
-            ) : (
-              <span />
-            )}
-
-            {isSiftedOrLater && record.isSifted ? <MoveRight size={18} /> : <span />}
-
-            {isSiftedOrLater && record.isSifted ? (
-              <div
-                style={{
-                  backgroundColor: !isError ? "var(--ok-light)" : "var(--danger-light)",
-                  padding: "0.2rem 0.4rem",
-                  borderRadius: "5px",
-                  color: !isError ? "var(--ok)" : "var(--danger)",
-                }}
-              >
-                {record.receivedBit}
-              </div>
-            ) : (
-              <span />
-            )}
-
-            {isReconciledOrLater && record.isSifted && !record.isSacrificed && isError ? (
-              <Hammer size={18} />
-            ) : (
-              <span />
-            )}
-
-            {isReconciledOrLater && record.isSifted && !record.isSacrificed && isError ? (
-              <div
-                style={{
-                  backgroundColor: isFixed ? "var(--ok-light)" : "var(--danger-light)",
-                  padding: "0.2rem 0.4rem",
-                  borderRadius: "5px",
-                  color: isFixed ? "var(--ok)" : "var(--danger)",
-                }}
-                title={isFixed ? "Corrected by Cascade" : "Unresolved parity collision"}
-              >
-                {reconciledBit}
-              </div>
-            ) : (
-              <span />
-            )}
+            <Button variant="primary" onClick={onRestart}>
+              <RotateCcw size={14} /> Reset
+            </Button>
           </div>
-        );
-      })}
-    </div>
-  );
-}
-function AbortedView({ state, onRestart }: { state: SimulatorState, onRestart: () => void }) {
-  return (
-    <div
-      style={{
-        marginTop: "2rem",
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "flex-end",
-        width: "100%",
-      }}
-    >
-      <div>
-        <OctagonX size={48} strokeWidth={1.5} style={{ color: "var(--danger)" }} />
-        <h3 style={{ margin: "0.75rem 0 0.25rem", fontSize: "1.25rem", fontWeight: 700 }}>
-          Aborted
-        </h3>
-        <p style={{ margin: 0, color: "var(--muted, #666)",  }}>
-          {state.abortReason && (state.abortReason === "QberViolation" ? "Maximum QBER violated, channel is unsafe" : "Simulation stopped")}
-        </p>
-      </div>
 
-      <Button variant="primary" onClick={onRestart}>
-        Restart
-      </Button>
-    </div>
-  );
-}
-
-function ConfirmedView({ state, onRestart }: { state: SimulatorState; onRestart: () => void }) {
-  const finalBits = state.metrics?.senderFinalKey ?? [];
-  const rawLen = state.metrics?.senderRawKey.length ?? 0;
-  const isKeyConfirmed = state.metrics?.isKeyConfirmed ?? false;
-  const hasKey = finalBits.length > 0;
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginTop: "0.75rem" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          {hasKey ? (
-            <CircleCheck size={32} strokeWidth={1.75} style={{ color: "var(--ok)" }} />
-          ) : (
-            <CircleAlert size={32} strokeWidth={1.75} style={{ color: "var(--danger)" }} />
-          )}
-          <div>
-            <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700 }}>
-              {hasKey ? "Secure Key Established" : "No Secret Key Extracted"}
-            </h3>
-            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--muted, #666)" }}>
-               Compression: {rawLen} bits → {finalBits.length} bits
-            </p>
+          <div
+            style={{
+              background: 'var(--ok-light)',
+              border: '1px solid var(--ok)',
+              borderRadius: '8px',
+              padding: '0.5rem 0.75rem',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              fontSize: '0.8rem',
+              wordBreak: 'break-all',
+            }}
+          >
+            {config.mode === 'ENCRYPT_DECRYPT' ? (
+              <>
+                <div style={{ fontWeight: 700, color: 'var(--ok)', marginBottom: '0.2rem' }}>
+                  RECOVERED PLAINTEXT
+                </div>
+                <div>{blocks.map((b) => b.decryptedChar ?? '?').join('')}</div>
+              </>
+            ) : (
+              <>
+                <div style={{ fontWeight: 700, color: 'var(--ok)', marginBottom: '0.2rem' }}>
+                  CRACKED PRIVATE KEY (d, n)
+                </div>
+                <div>
+                  d = {keys?.d} · n = {keys?.n} (after {crackAttempts.length} tests)
+                </div>
+              </>
+            )}
           </div>
         </div>
-
-        <Button variant="primary" onClick={onRestart}>
-          Restart
-        </Button>
-      </div>
-
-      {hasKey ? (
+      ) : isFailed ? (
         <div
           style={{
-            background: "var(--ok-light)",
-            border: "1px solid var(--ok)",
-            borderRadius: "8px",
-            padding: "0.5rem 0.75rem",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            fontSize: "0.8rem",
-            wordBreak: "break-all",
-            maxHeight: "95px",
-            overflowY: "auto",
+            marginTop: '1.5rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            width: '100%',
           }}
         >
-          <div style={{ fontWeight: 700, marginBottom: "0.25rem", color: "var(--ok)" }}>
-            FINAL SECRET KEY ({finalBits.length} BITS)
+          <div>
+            <OctagonX size={42} strokeWidth={1.5} style={{ color: 'var(--danger)' }} />
+            <h3 style={{ margin: '0.5rem 0 0.25rem', fontSize: '1.15rem', fontWeight: 700 }}>
+              Execution Halted
+            </h3>
+            <p style={{ margin: 0, color: 'var(--muted, #666)', fontSize: '0.85rem' }}>
+              Check Activity Log for mathematical validation details
+            </p>
           </div>
-          <div>{finalBits.join("")}</div>
+
+          <Button variant="primary" onClick={onRestart}>
+            <RotateCcw size={14} /> Reset
+          </Button>
         </div>
       ) : (
         <div
           style={{
-            background: "var(--danger-light)",
-            border: "1px solid var(--danger)",
-            borderRadius: "8px",
-            padding: "0.5rem 0.75rem",
-            fontSize: "0.8rem",
-            color: "var(--danger)",
+            marginTop: '1.25rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            width: '100%',
+            gap: '1rem',
           }}
         >
-          {rawLen === 0 ? (
-            <>
-              <strong>Insufficient Raw Bits:</strong> All sifted bits were consumed during QBER sampling. Run a larger batch size to extract a key.
-            </>
-          ) : !isKeyConfirmed ? (
-            <>
-              <strong>Reconciliation Unconfirmed:</strong> Residual parity errors remained after Cascade passes, preventing key extraction.
-            </>
-          ) : (
-            <>
-              <strong>Zero-Yield Compression:</strong> Quantum leakage and Cascade parity disclosure consumed the entire {rawLen}-bit raw key budget.
-            </>
-          )}
+          <div>
+            {config.mode === 'CRACK' ? (
+              <ShieldAlert size={42} strokeWidth={1.5} style={{ color: 'var(--darkorange)' }} />
+            ) : keys ? (
+              activeBlock?.status === 'ENCRYPTED' ? (
+                <Unlock size={42} strokeWidth={1.5} style={{ color: 'var(--ok)' }} />
+              ) : (
+                <Lock size={42} strokeWidth={1.5} style={{ color: 'var(--ink)' }} />
+              )
+            ) : (
+              <KeyRound size={42} strokeWidth={1.5} style={{ color: 'var(--muted, #666)' }} />
+            )}
+
+            <h3
+              style={{
+                margin: '0.6rem 0 0.2rem',
+                fontSize: '1.15rem',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              <span
+                style={{
+                  background: 'var(--ok-light)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '99px',
+                  width: '18px',
+                  height: '18px',
+                }}
+              >
+                <span
+                  style={{
+                    background: isAutoPlaying ? 'var(--darkorange)' : 'var(--ok)',
+                    borderRadius: '99px',
+                    width: '9px',
+                    height: '9px',
+                  }}
+                />
+              </span>
+              {status === 'READY'
+                ? 'Ready'
+                : config.mode === 'CRACK'
+                ? `Factoring n = ${keys?.n}`
+                : activeBlock
+                ? `Block #${activeBlock.id} ('${activeBlock.char}')`
+                : 'Processing'}
+            </h3>
+
+            <p style={{ margin: 0, color: 'var(--muted, #666)', fontSize: '0.85rem' }}>
+              {status === 'READY'
+                ? `Mode: ${config.mode === 'ENCRYPT_DECRYPT' ? 'Encrypt & Decrypt' : 'Brute-Force Attack'} — Click Start or Step`
+                : config.mode === 'CRACK'
+                ? `Tested ${crackAttempts.length} candidate divisors so far...`
+                : activeBlock?.status === 'ENCRYPTED'
+                ? `Cipher c = ${activeBlock.c} computed, awaiting decryption`
+                : `Awaiting modular exponentiation m^${config.e} mod ${keys?.n}`}
+            </p>
+          </div>
+
+          <Button variant="primary" onClick={onStart} disabled={isAutoPlaying}>
+            <Play size={14} /> {isAutoPlaying ? '' : 'Start'}
+          </Button>
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

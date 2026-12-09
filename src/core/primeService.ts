@@ -1,8 +1,9 @@
 import { findNextPrime, generateRandomPrime } from './rsaMath';
 
 /**
- * Valódi véletlenszámokat kér le egy nyilvános HTTP API-ról (`fetch` API),
- * majd a visszakapott értékekből érvényes prímszámokat képez az RSA kulcsgeneráláshoz.
+ * Valódi kriptográfiai entrópia-értékeket kér le a Cloudflare / League of Entropy
+ * nyilvános drand HTTP API-ról (`fetch` API), majd a visszakapott hexadecimális
+ * véletlenszámból két különböző prímszámot képez az RSA kulcsgeneráláshoz.
  * Hálózati hiba esetén helyi prímgenerátorra esik vissza.
  *
  * @param min Alsó határérték
@@ -17,10 +18,9 @@ export async function fetchRandomPrimes(
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3000);
 
-    const response = await fetch(
-      `https://www.randomnumberapi.com/api/v1.0/random?min=${min}&max=${max}&count=2`,
-      { signal: controller.signal }
-    );
+    const response = await fetch('https://drand.cloudflare.com/public/latest', {
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
 
     if (!response.ok) {
@@ -28,12 +28,25 @@ export async function fetchRandomPrimes(
     }
 
     const data: unknown = await response.json();
-    if (Array.isArray(data) && data.length >= 2 && typeof data[0] === 'number' && typeof data[1] === 'number') {
-      const p = findNextPrime(data[0]);
-      const q = findNextPrime(data[1], p);
+    if (
+      typeof data === 'object' &&
+      data !== null &&
+      'randomness' in data &&
+      typeof (data as { randomness: unknown }).randomness === 'string'
+    ) {
+      const hex = (data as { randomness: string }).randomness;
+      const span = max - min + 1;
+
+      const raw1 = parseInt(hex.slice(0, 8), 16);
+      const raw2 = parseInt(hex.slice(8, 16), 16);
+
+      const p = findNextPrime(min + (raw1 % span));
+      const q = findNextPrime(min + (raw2 % span), p);
+
       return { p, q, source: 'API' };
     }
-    throw new Error('Érvénytelen válaszformátum az API-tól.');
+
+    throw new Error('Invalid format.');
   } catch {
     const p = generateRandomPrime(min, max);
     const q = generateRandomPrime(min, max, p);

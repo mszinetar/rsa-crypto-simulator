@@ -1,37 +1,67 @@
-import styles from "./Dashboard.module.css";
+import styles from './Dashboard.module.css';
 
-import TransmissionPanel  from "../TopRow/TransmissionPanel";
-import  MetricsPanel  from "../TopRow/MetricsPanel";
-import  InfographicPanel  from "../TopRow/InfographicPanel";
-import  StatusPanel  from "../TopRow/StatusPanel";
-import  ControlPanel  from "../TopRow/ControlPanel";
+import TransmissionPanel from '../TopRow/TransmissionPanel';
+import MetricsPanel from '../TopRow/MetricsPanel';
+import InfographicPanel from '../TopRow/InfographicPanel';
+import StatusPanel from '../TopRow/StatusPanel';
+import ControlPanel from '../TopRow/ControlPanel';
 
-import { type SimulatorState } from "../../config/simulatorConfig";
+import type { RsaSimulationState } from '../../../core/types';
+import type { useRsaSimulator } from '../../../hooks/useRsaSimulator';
 
-type DashBoardProps = {
-    state: SimulatorState;
-    onConfigure: () => void;
-    onStep: () => void;
-    onAbort: () => void;
-    onStart: () => void;
-    onRestart: () => void;
+/**
+ * A Dashboard komponens propjai.
+ */
+export type DashboardProps = {
+  /** A szimulátor aktuális állapota */
+  simState: RsaSimulationState;
+  /** Automatikus lejátszás aktív-e */
+  isAutoPlaying: boolean;
+  /** Számított metrikák és előrehaladási értékek */
+  metrics: ReturnType<typeof useRsaSimulator>['metrics'];
+  /** Konfigurációs modál megnyitása */
+  onConfigure: () => void;
+  /** Egyetlen szimulációs lépés végrehajtása */
+  onStep: () => void;
+  /** Szimuláció megszakítása / alaphelyzetbe állítása */
+  onAbort: () => void;
+  /** Automatikus lejátszás indítása */
+  onStart: () => void;
 };
 
-export default function Dashboard({ state, onConfigure, onStep, onAbort, onStart, onRestart }: DashBoardProps) {
-    return(
-        <div className={styles.frame}>
+export default function Dashboard({
+  simState,
+  isAutoPlaying,
+  metrics,
+  onConfigure,
+  onStep,
+  onAbort,
+  onStart,
+}: DashboardProps) {
+  return (
+    <div className={styles.frame}>
+      <div className={styles.column}>
+        <TransmissionPanel
+          simState={simState}
+          isAutoPlaying={isAutoPlaying}
+          onConfigure={onConfigure}
+          onStart={onStart}
+          onRestart={onAbort}
+        />
+        <MetricsPanel simState={simState} metrics={metrics} />
+      </div>
 
-            <div className={styles.column}>
-                <TransmissionPanel state={state} onConfigure={onConfigure} onStart={onStart} onRestart={onRestart} />
-                <MetricsPanel state={state} />
-            </div>
+      <InfographicPanel simState={simState} metrics={metrics} />
 
-            <InfographicPanel state={state} />
-
-            <div className={styles.column}>
-                <StatusPanel phase={state.phase} />
-                <ControlPanel phase={state.phase} onStep={onStep} onAbort={onAbort} />
-            </div>
-        </div>
-    );
+      <div className={styles.column}>
+        <StatusPanel simState={simState} />
+        <ControlPanel
+          status={simState.status}
+          isAutoPlaying={isAutoPlaying}
+          onStep={onStep}
+          onAbort={onAbort}
+        />
+      </div>
+    </div>
+  );
 }
